@@ -121,7 +121,9 @@ test('help needs no credentials, invalid profiles use JSON errors, and read-only
 test('shared config directories are not chmodded and public-readable token files are rejected',async(t)=>{
  const f=await fixture(t);await chmod(f.dir,0o755);
  const login=await run(f.env,['login'],{token});assert.equal(login.code,1);assert.equal((await stat(f.dir)).mode&0o777,0o755);
- const file=path.join(f.dir,'external.key');await writeFile(file,token,{mode:0o644});
+ const file=path.join(f.dir,'external.key');
+ await writeFile(file,token,{mode:0o600});
+ await chmod(file,0o644);
  const read=await run({...f.env,SOLIDRPC_TOKEN_FILE:file},['request','GET','/me']);assert.equal(read.code,1);assert.equal(f.calls.length,0);
 });
 test('generic MCP cannot rotate or revoke credentials, including path variants',async(t)=>{
