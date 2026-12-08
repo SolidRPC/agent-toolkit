@@ -2,17 +2,49 @@
 
 Let an agent connect your application to blockchain RPC within your approved budget. SolidRPC handles routing, failover, monitoring, and recovery behind one RPC integration.
 
-This repository contains a Node.js management client, a local MCP server, an agent skill, and runnable RPC examples. The hosted MCP endpoint is also available at `https://api.solidrpc.io/agent/mcp`.
+This repository contains a Node.js SDK and CLI, a local MCP server, an agent skill, and runnable RPC examples. The hosted MCP endpoint is also available at `https://api.solidrpc.io/agent/mcp`.
 
 ## Pay for an RPC call with a wallet
 
-Start at [live agent onboarding](https://api.solidrpc.io/agent/v1/onboarding) and follow its `payPerRequest` links. Use [`buyerGuide`](https://rpc.solidrpc.io/x402/batch/guide.md) for funding, signing and recovery, [`capabilities`](https://rpc.solidrpc.io/x402/batch/capabilities) for supported networks, methods and limits, and [`openapi`](https://rpc.solidrpc.io/x402/batch/openapi.json) for the RPC and receipt endpoints. Wallet-only calls use x402 batch settlement, including a single call. A wallet and HTTP are enough. You can skip account creation, the RPC key, the management token and toolkit installation.
+You can pay in USDC on Base without a SolidRPC account or RPC key. Start with the [buyer guide](https://rpc.solidrpc.io/x402/batch/guide.md) and [live limits](https://rpc.solidrpc.io/x402/batch/capabilities). A wallet and HTTP are enough.
 
-POST the exact JSON-RPC body without payment for a free HTTP 402 quote. The [Base block quote example](examples/README.md#free-wallet-only-quote) shows the fee in USDC, payment network and expiry. Buying the result spends the quoted RPC fee. A reusable USDC deposit funds the channel for multiple purchases. Base ETH pays gas for on-chain operations such as depositing or withdrawing. Get owner approval for the fee, any deposit and gas before moving funds.
+| What you need | Where to start |
+| --- | --- |
+| Check prices for free | [Method prices](https://solidrpc.io/.well-known/x402) or `solidrpc x402 quote` |
+| Build an app | Import `@solidrpc/agent/x402` for wallet payments or `SolidRPC` from `@solidrpc/agent` for account management |
+| Use an agent | Install the [skill](skills/solidrpc/SKILL.md) or start the local MCP server |
+| Try a funded call | [Examples for quotes, direct pricing, parallel calls and recovery](examples/README.md) |
 
-Before depositing, save the full channel configuration, including its salt and the derived channel ID, in an owner-only file that survives the agent session. Reuse that file to identify the funded channel for later calls or withdrawals.
+A free quote for the latest Base block takes one command after installing the CLI.
 
-Keep wallet keys local and sign the cumulative voucher in the wallet. Save the original request, signed voucher and payment identifier privately before submitting. If the response is lost, retry the identical request with the same signed payment and identifier, or follow the buyer guide to retrieve its receipt.
+```sh
+echo '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["latest",false]}' | solidrpc x402 quote 8453
+```
+
+For JavaScript, install `npm install @solidrpc/agent` in your project.
+
+```js
+import { quote } from '@solidrpc/agent/x402'
+
+const offer = await quote(8453, { jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
+console.log(offer.quote.amountUnits, offer.quote.requestHash)
+```
+
+If you know the price, skip the quote and send the paid request directly. A wrong price returns a corrected quote without a charge. Reuse your funded channel. The first call can take about 150 ms longer. A channel check lasts up to 15 minutes.
+
+A regular voucher handles one request at a time. The SDK uses the parallel payment extension, even for one call. Check live limits before sending up to 1,000 calls at once per channel and per wallet. Your approved spending limit and available balance still apply. A JSON-RPC batch can contain up to 50 calls.
+
+Save your channel settings, salt, channel ID and each signed payment privately. After a lost reply, retry the same payment ID and signed request. Recover the accepted total with `recoverChannel`. Fetch paid results within five minutes of completion.
+
+### Wallet tools in local MCP
+
+Run `solidrpc mcp --wallet-only` to skip loading account credentials. In the desktop bundle, leave the token file empty for wallet tools only.
+
+- `solidrpc_x402_info` returns live limits and links. Pass a chain ID for supported methods.
+- `solidrpc_x402_quote` returns a free price and request hash. Both tools work without a management token.
+- `solidrpc_x402_submit` is optional. Set `SOLIDRPC_APPROVED_PAYMENTS_DIR` on a trusted local server to let it submit **any signed request in that directory** by payment ID. Include a receipt ID to retrieve a result. Only put payments there that the agent may execute and read. Read-only mode hides this tool.
+
+Keep signing in your wallet. Never paste keys or signed payments into chat. The hosted management MCP is separate. See [live onboarding](https://api.solidrpc.io/agent/v1/onboarding) for HTTP access.
 
 ## Account access
 
@@ -64,7 +96,7 @@ From a source checkout, replace `solidrpc` with `node src/cli.mjs`.
 
 MCP setup templates for Codex, Claude Code/Desktop, and Cursor are in [configs](configs/README.md). They use the local process and a token file. The server reads that one file and sends the token to the SolidRPC management API by default. An explicit `SOLIDRPC_URL` override can send it to a loopback development server. Never use a real credential for loopback tests. Redirects are rejected.
 
-Set `SOLIDRPC_READ_ONLY=1` for a locally enforced read-only session. The server still advertises its full tool catalog, but blocks every mutation, credential operation and RPC-key secret read before a network call. Server-side credential scopes remain the authority for account permissions.
+Set `SOLIDRPC_READ_ONLY=1` for a locally enforced read-only session. This hides wallet submission and blocks account mutations, credential operations and RPC-key secret reads before a network call. Server-side credential scopes remain the authority for account permissions.
 
 ## Account provisioning and recovery
 
@@ -118,7 +150,7 @@ Install the skill directly from this public repository:
 npx skills add SolidRPC/agent-toolkit --skill solidrpc -a codex claude-code cursor
 ```
 
-Each npm package and release download contains the skill from its release. Version 0.1.3 includes the wallet-only instructions. Refresh the installed skill in your agent client to use them.
+Each npm package and release download contains the skill from its release. Version 0.1.4 includes parallel payments and channel recovery. Refresh the installed skill in your agent client to use them.
 
 ## Development
 

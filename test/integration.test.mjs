@@ -81,7 +81,8 @@ test('stdio MCP initializes in two fresh processes, reads and blocks generic and
   const transport=new StdioClientTransport({command:process.execPath,args:[cli,'mcp'],env:{...f.env,SOLIDRPC_TOKEN:token,SOLIDRPC_READ_ONLY:'1'},stderr:'pipe'});
   const client=new Client({name:'qualification',version:'1.0.0'});await client.connect(transport);
   try{
-   const list=await client.listTools();assert.equal(list.tools.length,9);
+   const list=await client.listTools();assert.equal(list.tools.length,11);
+   for(const name of ['solidrpc_x402_info','solidrpc_x402_quote']) assert.ok(list.tools.some(t=>t.name===name));
    const networks=await client.callTool({name:'solidrpc_networks',arguments:{}});assert.ok(!networks.isError);
    for(const [name,args]of [['solidrpc_create_key',{name:'blocked',idempotencyKey:'fixture-idempotency'}],['solidrpc_manage',{method:'POST',path:'/keys',body:{name:'blocked'}}]]){
     const result=await client.callTool({name,arguments:args});assert.equal(result.isError,true);assert.match(result.content[0].text,/Read-only/);

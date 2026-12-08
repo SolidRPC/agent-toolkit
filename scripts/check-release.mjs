@@ -44,13 +44,22 @@ try{
  assert.equal(bundled.icon,'icon.png');
  const icon=await readFile(path.join(bundle,bundled.icon));
  assert.deepEqual(icon,await readFile(path.join(root,'release/icon.png')));
+ const sdk=await import(new URL('file://'+path.join(installed,'src/x402.mjs')));
+ assert.equal(typeof sdk.preparePayment,'function');
  const results=[];
  for(const location of [installed,bundle]){
+  const wallet=new Client({name:'wallet-qualification',version:'1.0.0'});
+  const args=location===installed?['mcp','--wallet-only']:bundled.server.mcp_config.args.slice(1);
+  await wallet.connect(new StdioClientTransport({command:process.execPath,args:[path.join(location,'src/cli.mjs'),...args],env:{PATH:process.env.PATH,SOLIDRPC_TOKEN_FILE:'',SOLIDRPC_PROFILE:'invalid/profile',SOLIDRPC_READ_ONLY:'1'},stderr:'pipe'}));
+  try {
+   assert.deepEqual((await wallet.listTools()).tools.map(t=>t.name).sort(),['solidrpc_x402_info','solidrpc_x402_quote']);
+  }finally{await wallet.close()}
   const client=new Client({name:'release-check',version:'1.0.0'});
   await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(location,'src/cli.mjs'),'mcp'],env:{PATH:process.env.PATH,SOLIDRPC_URL:`http://127.0.0.1:${server.address().port}`,SOLIDRPC_CONFIG_DIR:path.join(temp,'profile'),SOLIDRPC_READ_ONLY:'1'},stderr:'pipe'}));
   try{
    assert.equal(client.getServerVersion().version,pkg.version);
-   const list=await client.listTools();assert.equal(list.tools.length,9);
+   const list=await client.listTools();assert.equal(list.tools.length,11);
+   for(const name of ['solidrpc_x402_info','solidrpc_x402_quote']) assert.ok(list.tools.some(t=>t.name===name));
    assert.ok(!(await client.callTool({name:'solidrpc_networks',arguments:{}})).isError);
    const denied=await client.callTool({name:'solidrpc_manage',arguments:{method:'POST',path:'/keys',body:{name:'denied'}}});
    assert.equal(denied.isError,true);

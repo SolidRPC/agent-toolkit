@@ -1,7 +1,13 @@
+import { walletTools } from './wallet-tools.mjs';
 import { CLIENT_VERSION } from './version.mjs';
 import { managementPath } from './client.mjs';
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+export function walletServer(readOnly = true) {
+  const server = new McpServer({ name: "solidrpc", version: CLIENT_VERSION }, { maxToolInputElements: 4096 });
+  walletTools(server, readOnly);
+  return server;
+}
 export function managementServer(client) {
   const server = new McpServer({ name: "solidrpc", version: CLIENT_VERSION }, { maxToolInputElements: 4096 });
   server.registerTool(
@@ -137,5 +143,6 @@ export function managementServer(client) {
     { subject: z.string(), message: z.string() },
     (a) => client.request("POST", "/support/tickets", a),
   );
+  walletTools(server, client.readOnly);
   return server;
 }

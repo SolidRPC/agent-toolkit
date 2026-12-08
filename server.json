@@ -2,14 +2,16 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.solidrpc/agent",
   "title": "SolidRPC",
-  "description": "Manage blockchain RPC keys, networks, usage and prepaid billing with a scoped SolidRPC token.",
-  "version": "0.1.3",
+  "description": "Quote wallet-paid blockchain RPC calls and manage SolidRPC accounts, keys, usage and billing.",
+  "version": "0.1.4",
   "websiteUrl": "https://solidrpc.io/agents",
   "icons": [
     {
       "src": "https://solidrpc.io/favicon-512.png",
       "mimeType": "image/png",
-      "sizes": ["512x512"]
+      "sizes": [
+        "512x512"
+      ]
     }
   ],
   "repository": {
@@ -40,7 +42,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@solidrpc/agent",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "transport": {
         "type": "stdio"
       },
@@ -53,8 +55,8 @@
       "environmentVariables": [
         {
           "name": "SOLIDRPC_TOKEN_FILE",
-          "description": "Absolute path to a private file containing only your sa_ management token. Requires Node.js 22.20.0 or newer.",
-          "isRequired": true
+          "description": "Optional private management token file for account tools. Wallet quotes need no account.",
+          "isRequired": false
         }
       ]
     }

@@ -3,16 +3,16 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { SolidRPC } from './client.mjs';
-import { managementServer } from './mcp.mjs';
+import { managementServer, walletServer } from './mcp.mjs';
 import { readPrivate, savePrivate } from './storage.mjs';
 import { CLIENT_VERSION } from './version.mjs';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 const args = process.argv.slice(2);
-async function stdin() {
+async function stdin(limit = 65536) {
   let raw = '';
   for await (const chunk of process.stdin) {
     raw += chunk;
-    if (Buffer.byteLength(raw) > 65536) throw new Error('Input too large');
+    if (Buffer.byteLength(raw) > limit) throw new Error('Input too large');
   }
   return JSON.parse(raw || '{}');
 }
@@ -23,12 +23,29 @@ const usage = [
   'retire-previous: retries only retirement of a previously saved old credential',
   'request GET /onboarding',
   'request POST /keys: stdin {body:{name},idempotencyKey}. May return a secret, redirect output privately',
+  'x402 info: live capabilities for wallet RPC',
+  'x402 quote CHAIN: free quote for JSON-RPC on stdin',
+  'x402 send PAYMENT_ID: submit an approved payment from SOLIDRPC_APPROVED_PAYMENTS_DIR',
+  'x402 receipt PAYMENT_ID RECEIPT_ID: fetch the saved RPC result',
   'mcp: stdio MCP server',
+  'mcp --wallet-only: wallet tools without account credentials',
 ];
 try {
   let output;
   if (!args.length || ['--help','-h','help'].includes(args[0])) output = {usage, version: CLIENT_VERSION};
   else if (['--version','-v'].includes(args[0])) output = {version: CLIENT_VERSION};
+  else if (args[0] === 'mcp' && (args[1] === '--wallet-only' || (args[1] === '--desktop' && !process.env.SOLIDRPC_TOKEN_FILE))) {
+    await walletServer(process.env.SOLIDRPC_READ_ONLY === '1').connect(new StdioServerTransport());
+  }
+  else if (args[0] === 'x402') {
+    const {capabilities,quote,sendSaved}=await import('./x402.mjs');
+    const [,action,id,receipt]=args;
+    if(action==='info') output=await capabilities();
+    else if(action==='quote') output=await quote(Number(id),await stdin(131072));
+    else if(action==='send' && args.length===3) output=await sendSaved(process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR,id);
+    else if(action==='receipt' && args.length===4) output=await sendSaved(process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR,id,receipt);
+    else throw new Error('See solidrpc --help for wallet commands');
+  }
   else {
     const profile = process.env.SOLIDRPC_PROFILE || 'default';
     if (!/^[a-z0-9_-]{1,64}$/i.test(profile)) throw new Error('Invalid profile name');

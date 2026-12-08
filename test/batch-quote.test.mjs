@@ -47,7 +47,7 @@ async function runQuoteExample(t, {
       res.end(JSON.stringify({ asset: advertisedAsset, paymentNetwork: 'eip155:84532', priceUnit }));
     } else {
       res.writeHead(402);
-      res.end(JSON.stringify({ accepts: [{ scheme: 'batch-settlement', asset, network, amount: '1000007' }], quote: { expiresAt } }));
+      res.end(JSON.stringify({ accepts: [{ scheme: 'batch-settlement', asset, network, amount: '1000007' }], quote: { expiresAt, requestHash:'ab'.repeat(32) } }));
     }
   });
   server.listen(0, '127.0.0.1');
@@ -81,7 +81,7 @@ test('standalone Base example discovers a route and stops at its unsigned quote'
   assert.deepEqual(JSON.parse(request.body), { jsonrpc: '2.0', id: 1, method: 'eth_getBlockByNumber', params: ['latest', false] });
   assert.deepEqual(JSON.parse(stdout), {
     httpStatus: 402, scheme: 'batch-settlement', paymentNetwork: 'eip155:84532',
-    expiresAt: futureExpiry, amountMillionths: '1000007', priceUSDC: '1.000007',
+    expiresAt: futureExpiry, requestHash:'ab'.repeat(32), amountMillionths: '1000007', priceUSDC: '1.000007',
   });
 });
 
