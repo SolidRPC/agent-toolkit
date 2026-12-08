@@ -349,17 +349,31 @@ export async function sendSaved(directory, paymentId, receiptId) {
     "Read-only session",
   );
   const file = filename(directory, paymentId);
-  await privateDirectory(directory);
-  const {
-    chainId,
-    body,
-    payment,
-    requestHash: hash,
-  } = JSON.parse(await readPrivate(file));
+  let saved;
+  try {
+    await privateDirectory(directory);
+    saved = JSON.parse(await readPrivate(file));
+  } catch (error) {
+    if (error?.code === "ENOENT")
+      check(
+        false,
+        "No saved payment with this ID in the approved directory. Nothing was sent on this attempt.",
+      );
+    if (error instanceof SyntaxError)
+      check(
+        false,
+        "The saved payment contains invalid JSON. Restore the original file. Nothing was sent on this attempt.",
+      );
+    check(
+      false,
+      "Cannot read the saved payment. Check file ownership and private permissions on the directory and file. Nothing was sent on this attempt.",
+    );
+  }
+  const { chainId, body, payment, requestHash: hash } = saved ?? {};
   check(
-    payment.extensions["payment-identifier"].info.id === paymentId &&
+    payment?.extensions?.["payment-identifier"]?.info?.id === paymentId &&
       hash === requestHash(chainId, body),
-    "Saved payment mismatch",
+    "Saved payment mismatch. Nothing was sent on this attempt.",
   );
   const header = Buffer.from(JSON.stringify(payment)).toString("base64");
   if (receiptId !== undefined) {

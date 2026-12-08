@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import {
+  chmod,
+  writeFile,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
@@ -360,7 +367,7 @@ test("MCP wallet tools return local refusals and keep payment guidance for submi
   let reply = () => {
     throw Error("offline");
   };
-  t.mock.method(globalThis, "fetch", async () => reply());
+  const fetch = t.mock.method(globalThis, "fetch", async () => reply());
   try {
     assert.match(
       await text("solidrpc_x402_quote", {
@@ -381,6 +388,28 @@ test("MCP wallet tools return local refusals and keep payment guidance for submi
     assert.match(
       await text("solidrpc_x402_submit", { paymentId: randomUUID() }),
       /No saved payment with this ID/,
+    );
+    const before = fetch.mock.callCount();
+    const id = randomUUID();
+    const file = join(p.directory, id + ".json");
+    const submit = () => text("solidrpc_x402_submit", { paymentId: id });
+    await writeFile(file, '{"private_material":', { mode: 0o600 });
+    const invalid = await submit();
+    assert.match(invalid, /invalid JSON.*Nothing was sent on this attempt/);
+    assert.doesNotMatch(invalid, /private_material/);
+    await writeFile(file, "null");
+    assert.match(await submit(), /Saved payment mismatch.*Nothing was sent/);
+    if (process.platform !== "win32") {
+      await chmod(file, 0o644);
+      assert.match(await submit(), /private permissions.*Nothing was sent/);
+    }
+    assert.equal(fetch.mock.callCount(), before);
+    reply = () => {
+      throw Object.assign(Error("transport"), { code: "ENOENT" });
+    };
+    assert.match(
+      await text("solidrpc_x402_submit", { paymentId: p.paymentId }),
+      /uncertain payment/,
     );
     reply = () => {
       throw Error("offline");

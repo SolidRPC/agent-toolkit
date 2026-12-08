@@ -42,7 +42,7 @@ node examples/pay.mjs parallel "$PRICE" "$CEILING" "$TERMS" --pay
 
 ### Use the SDK in your app
 
-Supply your wallet account, saved channel, absolute private directory and approved values as above. Keep the same payment ID for every retry. Save the ID in your own job record before signing. The SDK saves a private file named after that ID and refuses to replace it. Send it within 150 seconds of signing. A retry of a payment the server already received works after that window. Pass a current `offer` from `quote()` to use quoted pricing. Omit it to pay the known price directly.
+Supply your wallet account, saved channel, absolute private directory and approved values as above. Keep the same payment ID for every retry. Save the ID in your own job record before signing. The SDK saves a private file named after that ID and refuses to replace it. Send the first request within 150 seconds of signing and before the quote expires, whichever comes first. Signing never extends a quote. If a reply is lost, retry the same signed payment even after that window. Pass a current `offer` from `quote()` to use quoted pricing. Omit it to pay the known price directly.
 
 ```js
 import { randomUUID } from 'node:crypto'
@@ -71,7 +71,17 @@ solidrpc x402 receipt "$PAYMENT_ID" "$RECEIPT_ID"
 
 Use the first command for a free lookup. The second submits the saved request and can spend its approved price if it has not run. The third fetches a saved result. For HTTP 202 wait for the indicated delay. Retrieve the result within five minutes of completion. Expiry leaves the charge intact. Keep the original file. Never start a replacement purchase while the outcome is uncertain.
 
-HTTP 410 has two meanings. `response_expired` means the call ran and was charged, but its saved result is gone. `parallel_authorization_expired` means the server has no record of that payment ID because it was first sent more than 150 seconds after signing. Confirm with the free lookup, then sign a new payment with a new ID after approval.
+For HTTP 410, check the error code.
+
+| Code | What to do |
+| --- | --- |
+| `response_expired` | The call was charged. The saved result is gone. Do not buy it again automatically. |
+| `quote_expired` | The quote expired. Get a fresh quote and check its price before signing again. |
+| `parallel_authorization_expired` | The signed request is outside its time window. Check your clock before signing again. |
+
+For either expired quote or authorization, check the original payment ID with a free channel lookup first. If it is pending or the outcome is unclear, stop and keep the original ID. Only sign a replacement with a new ID after confirming the old call was not charged and the new price is approved.
+
+If a local file error says nothing was sent, that applies only to this attempt. Restore the original file and check its permissions. If an earlier attempt may have reached SolidRPC, look up the original ID.
 
 Lookup signs with the channel payer and needs a channel where one wallet key is both payer and payer authorizer.
 

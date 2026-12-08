@@ -3,7 +3,7 @@
   "name": "io.solidrpc/agent",
   "title": "SolidRPC",
   "description": "Quote wallet-paid blockchain RPC calls and manage SolidRPC accounts, keys, usage and billing.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "websiteUrl": "https://solidrpc.io/agents",
   "icons": [
     {
@@ -42,7 +42,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@solidrpc/agent",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "transport": {
         "type": "stdio"
       },

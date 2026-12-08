@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "solidrpc",
   "display_name": "SolidRPC",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Get free wallet RPC quotes or manage an account with a scoped token.",
   "icon": "icon.png",
   "author": {
