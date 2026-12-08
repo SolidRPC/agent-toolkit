@@ -54,9 +54,9 @@ assert.equal(c.resultRetentionSeconds, 300);
 assert.equal(c.withdrawDelaySeconds, 259200);
 const body = { jsonrpc: "2.0", method: "eth_blockNumber", params: [], id: 1 };
 const offer = await quote(8453, body, c);
-const mixed = await quote(8453, [body, { ...body, id: 2 }], c);
+const batch = await quote(8453, [body, { ...body, id: 2 }], c);
 assert.equal(
-  BigInt(mixed.quote.amountUnits),
+  BigInt(batch.quote.amountUnits),
   2n * BigInt(offer.quote.amountUnits),
 );
 const account = privateKeyToAccount(generatePrivateKey());

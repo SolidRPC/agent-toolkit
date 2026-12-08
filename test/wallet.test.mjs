@@ -13,8 +13,10 @@ import {
   requestHash,
   recoverChannel,
   quote,
+  capabilities as liveCapabilities,
+  AUTHORIZATION_LIFETIME_MS,
 } from "../src/x402.mjs";
-import { managementServer } from "../src/mcp.mjs";
+import { managementServer, walletServer } from "../src/mcp.mjs";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 
@@ -124,6 +126,10 @@ test("parallel purchases bind the chain, body, payment ID, terms and shared ceil
       ),
     );
     const auth = payment.extensions["solidrpc-parallel"].info;
+    const remaining = auth.expiresAt - Date.now();
+    assert.ok(remaining > AUTHORIZATION_LIFETIME_MS - 10000);
+    assert.ok(remaining <= AUTHORIZATION_LIFETIME_MS);
+    assert.ok(AUTHORIZATION_LIFETIME_MS < 180000);
     const hash = (v) =>
       "0x" +
       createHash("sha256")
@@ -303,6 +309,89 @@ test("MCP submission needs explicit directory access and writable mode, and pres
       }
     }
   } finally {
+    if (old === undefined) delete process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR;
+    else process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR = old;
+  }
+});
+test("channel lookup refuses a separate payer authorizer before signing or sending", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({}),
+  );
+  const sign = t.mock.method(account, "signMessage");
+  await assert.rejects(
+    recoverChannel(account, {
+      ...config,
+      payerAuthorizer: "0x" + "33".repeat(20),
+    }),
+    /one wallet key as both payer and payer authorizer/,
+  );
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(sign.mock.callCount(), 0);
+});
+test("missing payment directory and non-JSON free replies explain themselves", async (t) => {
+  await assert.rejects(
+    sendSaved(undefined, randomUUID()),
+    /SOLIDRPC_APPROVED_PAYMENTS_DIR/,
+  );
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("<html>busy</html>", { status: 503 }),
+  );
+  await assert.rejects(
+    liveCapabilities(),
+    /Invalid response from SolidRPC \(HTTP 503\)/,
+  );
+});
+test("MCP wallet tools return local refusals and keep payment guidance for submission only", async (t) => {
+  const p = await fixture(t);
+  await preparePayment(p);
+  const old = process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR;
+  process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR = p.directory;
+  const server = walletServer(false);
+  const client = new Client({ name: "test", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([client.connect(a), server.connect(b)]);
+  const text = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(result.isError, true);
+    return result.content[0].text;
+  };
+  let reply = () => {
+    throw Error("offline");
+  };
+  t.mock.method(globalThis, "fetch", async () => reply());
+  try {
+    assert.match(
+      await text("solidrpc_x402_quote", {
+        chainId: 1,
+        body: { ...body, method: "eth_sendRawTransaction", params: ["0x00"] },
+      }),
+      /Quote signed transactions locally/,
+    );
+    assert.equal(
+      await text("solidrpc_x402_quote", { chainId: 1, body }),
+      "Free request failed. No payment was involved. Retry later.",
+    );
+    reply = () => Response.json(capabilities);
+    assert.match(
+      await text("solidrpc_x402_quote", { chainId: 1, body }),
+      /Expected a payable quote/,
+    );
+    assert.match(
+      await text("solidrpc_x402_submit", { paymentId: randomUUID() }),
+      /No saved payment with this ID/,
+    );
+    reply = () => {
+      throw Error("offline");
+    };
+    assert.match(
+      await text("solidrpc_x402_submit", { paymentId: p.paymentId }),
+      /uncertain payment, recover the original ID/,
+    );
+  } finally {
+    await client.close();
+    await server.close();
     if (old === undefined) delete process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR;
     else process.env.SOLIDRPC_APPROVED_PAYMENTS_DIR = old;
   }

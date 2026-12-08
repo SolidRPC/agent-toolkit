@@ -42,7 +42,7 @@ node examples/pay.mjs parallel "$PRICE" "$CEILING" "$TERMS" --pay
 
 ### Use the SDK in your app
 
-Supply your wallet account, saved channel, absolute private directory and approved values as above. Keep the same payment ID for every retry. Save the ID in your own job record before signing. The SDK saves a private file named after that ID and refuses to replace it. Pass a current `offer` from `quote()` to use quoted pricing. Omit it to pay the known price directly.
+Supply your wallet account, saved channel, absolute private directory and approved values as above. Keep the same payment ID for every retry. Save the ID in your own job record before signing. The SDK saves a private file named after that ID and refuses to replace it. Send it within 150 seconds of signing. A retry of a payment the server already received works after that window. Pass a current `offer` from `quote()` to use quoted pricing. Omit it to pay the known price directly.
 
 ```js
 import { randomUUID } from 'node:crypto'
@@ -70,6 +70,10 @@ solidrpc x402 receipt "$PAYMENT_ID" "$RECEIPT_ID"
 ```
 
 Use the first command for a free lookup. The second submits the saved request and can spend its approved price if it has not run. The third fetches a saved result. For HTTP 202 wait for the indicated delay. Retrieve the result within five minutes of completion. Expiry leaves the charge intact. Keep the original file. Never start a replacement purchase while the outcome is uncertain.
+
+HTTP 410 has two meanings. `response_expired` means the call ran and was charged, but its saved result is gone. `parallel_authorization_expired` means the server has no record of that payment ID because it was first sent more than 150 seconds after signing. Confirm with the free lookup, then sign a new payment with a new ID after approval.
+
+Lookup signs with the channel payer and needs a channel where one wallet key is both payer and payer authorizer.
 
 If a price is wrong, review the corrected quote before signing again. For `channel_funding_required` check pending calls, available funds and the approved ceiling. Wait for a free slot on a concurrency limit. Stop on `wallet_refused`. A completed batch costs its full price even if individual calls fail.
 

@@ -19,8 +19,10 @@ const fields = (spec) =>
     const [type, name] = pair.split(" ");
     return { type, name };
   });
+export const AUTHORIZATION_LIFETIME_MS = 150000;
 function check(ok, message) {
-  if (!ok) throw new Error(message);
+  if (!ok)
+    throw Object.assign(new Error(message), { code: "rejected_locally" });
 }
 function units(n) {
   check(
@@ -62,7 +64,9 @@ async function request(url, body, header) {
   });
   const data = await response.json().catch(() => {
     throw new Error(
-      "Invalid RPC response. Recover any submitted payment before retrying",
+      header
+        ? "Invalid RPC response. Recover any submitted payment before retrying"
+        : "Invalid response from SolidRPC (HTTP " + response.status + ")",
     );
   });
   return {
@@ -125,6 +129,10 @@ export async function recoverChannel(
     account.address.toLowerCase() === config.payer.toLowerCase(),
     "Use the channel payer",
   );
+  check(
+    config.payer.toLowerCase() === config.payerAuthorizer.toLowerCase(),
+    "Channel lookup needs one wallet key as both payer and payer authorizer",
+  );
   const channelId = computeChannelId(config, 8453).toLowerCase();
   const expires = Date.now() + 30000;
   const message = [
@@ -158,8 +166,8 @@ function filename(directory, id) {
     "Use the original payment UUID",
   );
   check(
-    path.isAbsolute(directory),
-    "Use an absolute private payment directory",
+    typeof directory === "string" && path.isAbsolute(directory),
+    "Use an absolute private payment directory. The CLI and MCP read SOLIDRPC_APPROVED_PAYMENTS_DIR",
   );
   return path.join(directory, id + ".json");
 }
@@ -301,7 +309,7 @@ export async function preparePayment({
     "bytes32 channelId,uint128 maxClaimableAmount",
     { ...voucher },
   );
-  const expiresAt = Date.now() + 90000;
+  const expiresAt = Date.now() + AUTHORIZATION_LIFETIME_MS;
   const authorization = await sign(
     "SolidRPCRequest",
     "bytes32 channelId,string paymentId,bytes32 requestHash,bytes32 requirementsHash,uint128 maxClaimableAmount,uint64 expiresAt",

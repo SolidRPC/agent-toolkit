@@ -34,7 +34,7 @@ If you know the price, skip the quote and send the paid request directly. A wron
 
 A regular voucher handles one request at a time. The SDK uses the parallel payment extension, even for one call. Check live limits before sending up to 1,000 calls at once per channel and per wallet. Your approved spending limit and available balance still apply. A JSON-RPC batch can contain up to 50 calls.
 
-Save your channel settings, salt, channel ID and each signed payment privately. After a lost reply, retry the same payment ID and signed request. Recover the accepted total with `recoverChannel`. Fetch paid results within five minutes of completion.
+Save your channel settings, salt, channel ID and each signed payment privately. Send each signed payment within 150 seconds of signing. After a lost reply, retry the same payment ID and signed request, even after that window. Recover the accepted total with `recoverChannel`. Lookup needs one wallet key as both payer and payer authorizer. Fetch paid results within five minutes of completion.
 
 ### Wallet tools in local MCP
 
@@ -42,7 +42,7 @@ Run `solidrpc mcp --wallet-only` to skip loading account credentials. In the des
 
 - `solidrpc_x402_info` returns live limits and links. Pass a chain ID for supported methods.
 - `solidrpc_x402_quote` returns a free price and request hash. Both tools work without a management token.
-- `solidrpc_x402_submit` is optional. Set `SOLIDRPC_APPROVED_PAYMENTS_DIR` on a trusted local server to let it submit **any signed request in that directory** by payment ID. Include a receipt ID to retrieve a result. Only put payments there that the agent may execute and read. Read-only mode hides this tool.
+- `solidrpc_x402_submit` is optional. Set `SOLIDRPC_APPROVED_PAYMENTS_DIR` on a trusted local server to let it submit **any signed request in that directory** by payment ID. Include a receipt ID to retrieve a result. A payment the server has never seen must be submitted within 150 seconds of signing. Only put payments there that the agent may execute and read. Read-only mode hides this tool.
 
 Keep signing in your wallet. Never paste keys or signed payments into chat. The hosted management MCP is separate. See [live onboarding](https://api.solidrpc.io/agent/v1/onboarding) for HTTP access.
 
