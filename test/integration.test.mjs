@@ -81,7 +81,8 @@ test('stdio MCP initializes in two fresh processes, reads and blocks generic and
   const transport=new StdioClientTransport({command:process.execPath,args:[cli,'mcp'],env:{...f.env,SOLIDRPC_TOKEN:token,SOLIDRPC_READ_ONLY:'1'},stderr:'pipe'});
   const client=new Client({name:'qualification',version:'1.0.0'});await client.connect(transport);
   try{
-   const list=await client.listTools();assert.equal(list.tools.length,9);
+   const list=await client.listTools();assert.equal(list.tools.length,11);
+   for(const name of ['solidrpc_x402_info','solidrpc_x402_quote']) assert.ok(list.tools.some(t=>t.name===name));
    const networks=await client.callTool({name:'solidrpc_networks',arguments:{}});assert.ok(!networks.isError);
    for(const [name,args]of [['solidrpc_create_key',{name:'blocked',idempotencyKey:'fixture-idempotency'}],['solidrpc_manage',{method:'POST',path:'/keys',body:{name:'blocked'}}]]){
     const result=await client.callTool({name,arguments:args});assert.equal(result.isError,true);assert.match(result.content[0].text,/Read-only/);
@@ -121,7 +122,9 @@ test('help needs no credentials, invalid profiles use JSON errors, and read-only
 test('shared config directories are not chmodded and public-readable token files are rejected',async(t)=>{
  const f=await fixture(t);await chmod(f.dir,0o755);
  const login=await run(f.env,['login'],{token});assert.equal(login.code,1);assert.equal((await stat(f.dir)).mode&0o777,0o755);
- const file=path.join(f.dir,'external.key');await writeFile(file,token,{mode:0o644});
+ const file=path.join(f.dir,'external.key');
+ await writeFile(file,token,{mode:0o600});
+ await chmod(file,0o644);
  const read=await run({...f.env,SOLIDRPC_TOKEN_FILE:file},['request','GET','/me']);assert.equal(read.code,1);assert.equal(f.calls.length,0);
 });
 test('generic MCP cannot rotate or revoke credentials, including path variants',async(t)=>{

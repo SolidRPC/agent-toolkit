@@ -34,12 +34,14 @@ if (expiry <= Date.now()) throw new Error('Quote has expired');
 if (typeof offer.amount !== 'string' || !/^\d+$/.test(offer.amount)) {
   throw new Error('Expected the price in integer millionths of USDC');
 }
+if (!/^[0-9a-f]{64}$/.test(quote.requestHash)) throw new Error('Missing request hash');
 const digits = offer.amount.padStart(7, '0');
 console.log(JSON.stringify({
   httpStatus: response.status,
   scheme: offer.scheme,
   paymentNetwork: offer.network,
   expiresAt: quote.expiresAt,
+  requestHash: quote.requestHash,
   amountMillionths: offer.amount,
   priceUSDC: `${digits.slice(0, -6)}.${digits.slice(-6)}`,
 }, null, 2));
