@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       confirmation:
-        description: Type publish-approved-release after owner approval
+        description: Use check-auth for exchange only or publish-approved-release after owner approval
         required: true
         type: string
 permissions:
@@ -16,6 +16,18 @@ concurrency:
   group: npm-publication
   cancel-in-progress: false
 jobs:
+  check-auth:
+    if: github.repository == 'SolidRPC/agent-toolkit' && github.ref == 'refs/heads/main' && inputs.confirmation == 'check-auth'
+    environment: npm-production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node scripts/check-npm-oidc.mjs
   publish:
     if: github.repository == 'SolidRPC/agent-toolkit' && github.ref == 'refs/heads/main' && github.event.inputs.confirmation == 'publish-approved-release'
     environment: npm-production
@@ -52,6 +64,7 @@ jobs:
         run: |
           gh api repos/SolidRPC/agent-toolkit/environments/npm-production > dist/environment-check.json
           node --input-type=module -e "import fs from 'node:fs'; const e=JSON.parse(fs.readFileSync('dist/environment-check.json')); if(!e.protection_rules?.some(r=>r.type==='required_reviewers' && r.reviewers?.some(x=>x.reviewer?.login==='DamianFigiel'))) throw Error('Owner review protection must be configured before publication')"
+      - run: node scripts/check-npm-oidc.mjs
       - name: Publish through npm trusted publishing
         env:
           APPROVED_VERSION: ${{ inputs.version }}
