@@ -111,11 +111,7 @@ jobs:
       - name: Report directory evidence
         if: always()
         run: |
-          for url in https://glama.ai/mcp/servers/SolidRPC/agent-toolkit https://mcptry.com/servers/io.solidrpc/agent https://mcprush.com/solidrpc/solidrpc-mcp; do
-            result="stale or inaccessible"
-            if curl -fsSL --max-time 30 "$url" -o "$RUNNER_TEMP/listing" && grep -Fq "$(jq -r .version server.json)" "$RUNNER_TEMP/listing"; then result="version mentioned"; fi
-            echo "- $url $result. Runtime unverified." >> "$GITHUB_STEP_SUMMARY"
-          done
+          node scripts/report-directories.mjs >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: published-release
