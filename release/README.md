@@ -64,3 +64,9 @@ References: [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 Configure MCP_REGISTRY_SIGNING_KEY only in the protected npm-production environment using the domain registry Ed25519 PEM. Keep it separate from npm authentication. The workflow checks npm signatures and downloads, creates the GitHub release, compares its downloads and publishes the domain registry manifest. An existing npm version must pass the same checks. A manually published version without provenance cannot pass this gate.
 
 Glama Auto-Release requires a build that follows the approved source. Verify the build commit, initialize response and tool list separately. Directory page matches in the run summary are hints only. Follow up on stale mirrors during weekly maintenance.
+
+## First publication and registry delays
+
+Check the publisher status in npm package settings. A new connection must successfully publish within two days. Replace an expired connection with the same repository, workflow and protected environment. An authentication check alone does not validate the connection.
+
+After npm accepts an upload, public metadata, attestations and downloads can appear at different times. The workflow polls for up to 20 minutes and stops immediately on conflicting bytes. If verification times out, verify the existing public version before rerunning the original approved commit. Never repeat an accepted upload while npm is processing it.
