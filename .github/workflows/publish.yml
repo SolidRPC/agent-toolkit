@@ -83,8 +83,7 @@ jobs:
         env:
           APPROVED_VERSION: ${{ inputs.version }}
         run: |
-          npm view "@solidrpc/agent@${APPROVED_VERSION}" dist.integrity --json > dist/registry-integrity.json
-          node --input-type=module -e "import fs from 'node:fs'; const local=JSON.parse(fs.readFileSync('dist/npm-pack.json')); const remote=JSON.parse(fs.readFileSync('dist/registry-integrity.json')); if(local.integrity!==remote)process.exit(1)"
+          bash scripts/wait-for-npm.sh "$APPROVED_VERSION"
       - name: Verify npm and release downloads
         env:
           GH_TOKEN: ${{ github.token }}
