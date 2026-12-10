@@ -1,6 +1,6 @@
 {
   "name": "@solidrpc/agent",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "SolidRPC JavaScript SDK, CLI and MCP server for wallet-paid RPC and account management",
   "type": "module",
   "bin": {
