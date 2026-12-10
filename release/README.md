@@ -58,3 +58,9 @@ The workflow runs only through manual dispatch from `main`, with the exact packa
 The workflows pin npm 11.21.0 and use Node 24 for publishing. Before dispatching, verify the trusted publisher settings in npm, including exact casing and permission for direct publishing. If the upload fails, check the exact version's integrity and tarball availability before retrying. When npm lists the matching version and integrity but the tarball is temporarily unavailable, wait for the download to become available.
 
 References: [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/), [publishing scoped packages](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages/).
+
+## Distribution verification
+
+Configure MCP_REGISTRY_SIGNING_KEY only in the protected npm-production environment using the domain registry Ed25519 PEM. Keep it separate from npm authentication. The workflow checks npm signatures and downloads, creates the GitHub release, compares its downloads and publishes the domain registry manifest. An existing npm version must pass the same checks. A manually published version without provenance cannot pass this gate.
+
+Glama Auto-Release requires a build that follows the approved source. Verify the build commit, initialize response and tool list separately. Directory page matches in the run summary are hints only. Follow up on stale mirrors during weekly maintenance.

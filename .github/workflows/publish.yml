@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       confirmation:
-        description: Type publish-approved-release after owner approval
+        description: Use check-auth for exchange only or publish-approved-release after owner approval
         required: true
         type: string
 permissions:
@@ -16,12 +16,24 @@ concurrency:
   group: npm-publication
   cancel-in-progress: false
 jobs:
+  check-auth:
+    if: github.repository == 'SolidRPC/agent-toolkit' && github.ref == 'refs/heads/main' && inputs.confirmation == 'check-auth'
+    environment: npm-production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node scripts/check-npm-oidc.mjs
   publish:
     if: github.repository == 'SolidRPC/agent-toolkit' && github.ref == 'refs/heads/main' && github.event.inputs.confirmation == 'publish-approved-release'
     environment: npm-production
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       actions: read
       id-token: write
     steps:
@@ -31,7 +43,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - name: Verify release identity
         env:
@@ -53,16 +64,58 @@ jobs:
         run: |
           gh api repos/SolidRPC/agent-toolkit/environments/npm-production > dist/environment-check.json
           node --input-type=module -e "import fs from 'node:fs'; const e=JSON.parse(fs.readFileSync('dist/environment-check.json')); if(!e.protection_rules?.some(r=>r.type==='required_reviewers' && r.reviewers?.some(x=>x.reviewer?.login==='DamianFigiel'))) throw Error('Owner review protection must be configured before publication')"
+      - run: node scripts/check-npm-oidc.mjs
       - name: Publish through npm trusted publishing
         env:
           APPROVED_VERSION: ${{ inputs.version }}
-        run: npm publish "./dist/solidrpc-agent-${APPROVED_VERSION}.tgz" --access public --provenance --ignore-scripts
+        run: |
+          set -eu
+          npm --version
+          test "$(jq -r .version server.json)" = "$APPROVED_VERSION"
+          test "$(jq -r '.packages[0].version' server.json)" = "$APPROVED_VERSION"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@solidrpc%2Fagent/$APPROVED_VERSION")
+          case "$code" in
+            404) npm publish "./dist/solidrpc-agent-$APPROVED_VERSION.tgz" --access public --provenance --ignore-scripts ;;
+            200) echo "Existing version requires identical bytes and provenance" ;;
+            *) exit 1 ;;
+          esac
       - name: Verify registry integrity
         env:
           APPROVED_VERSION: ${{ inputs.version }}
         run: |
           npm view "@solidrpc/agent@${APPROVED_VERSION}" dist.integrity --json > dist/registry-integrity.json
           node --input-type=module -e "import fs from 'node:fs'; const local=JSON.parse(fs.readFileSync('dist/npm-pack.json')); const remote=JSON.parse(fs.readFileSync('dist/registry-integrity.json')); if(local.integrity!==remote)process.exit(1)"
+      - name: Verify npm and release downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          set -eu
+          test "$(npm view @solidrpc/agent version)" = "$V"
+          npm view "@solidrpc/agent@$V" dist.attestations --json | jq -e '.provenance.predicateType' | grep -q slsa
+          tmp=$(mktemp -d)
+          npm pack "@solidrpc/agent@$V" --ignore-scripts --pack-destination "$tmp"
+          cmp "$tmp/solidrpc-agent-$V.tgz" "dist/solidrpc-agent-$V.tgz"
+          (cd "$tmp" && npm install --ignore-scripts "@solidrpc/agent@$V" && npm audit signatures)
+          if ! gh release view "v$V" >/dev/null 2>&1; then
+            gh release create "v$V" --target "$GITHUB_SHA" --generate-notes dist/{SHA256SUMS,*.zip,*.tgz,*.mcpb}
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$V" --jq .sha)" = "$GITHUB_SHA"
+          gh release download "v$V" -D "$tmp/download"
+          cmp dist/SHA256SUMS "$tmp/download/SHA256SUMS"
+          (cd "$tmp/download" && sha256sum -c SHA256SUMS)
+      - name: Publish domain registry entry
+        env:
+          REGISTRY_KEY: ${{ secrets.MCP_REGISTRY_SIGNING_KEY }}
+        run: node scripts/publish-registry.mjs
+      - name: Report directory evidence
+        if: always()
+        run: |
+          for url in https://glama.ai/mcp/servers/SolidRPC/agent-toolkit https://mcptry.com/servers/io.solidrpc/agent https://mcprush.com/solidrpc/solidrpc-mcp; do
+            result="stale or inaccessible"
+            if curl -fsSL --max-time 30 "$url" -o "$RUNNER_TEMP/listing" && grep -Fq "$(jq -r .version server.json)" "$RUNNER_TEMP/listing"; then result="version mentioned"; fi
+            echo "- $url $result. Runtime unverified." >> "$GITHUB_STEP_SUMMARY"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: published-release
