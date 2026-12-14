@@ -11,7 +11,11 @@ After connecting, list tools and call `solidrpc_networks`. A fresh session shoul
 
 Add `SOLIDRPC_READ_ONLY=1` to the local server environment when only reads are needed. Do not enable automatic approval of mutation tools merely to install this integration.
 
-Remote clients must support custom Bearer headers. SolidRPC's current hosted MCP does not provide OAuth. Clients that require OAuth should use the local process instead. Template availability is not proof of a completed end-to-end run in every client.
+## Hosted Streamable HTTP
+
+Set the server URL to `https://api.solidrpc.io/agent/mcp` and configure `Authorization: Bearer <management-token>` using your client's private credential settings. Use a scoped SolidRPC `sa_` management token. For Codex, [codex-remote.toml](codex-remote.toml) reads the token from `SOLIDRPC_TOKEN` in the Codex process environment.
+
+If your client only supports OAuth for remote servers, use a local stdio configuration. The `SOLIDRPC_READ_ONLY` setting applies to the local process. Use a token with read-only scopes for a read-only hosted session.
 
 ## Installed npm package
 
