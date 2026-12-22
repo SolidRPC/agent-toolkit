@@ -110,6 +110,12 @@ MCP setup templates for Codex, Claude Code/Desktop, and Cursor are in [configs](
 
 Set `SOLIDRPC_READ_ONLY=1` for a locally enforced read-only session. This hides wallet submission and blocks account mutations, credential operations and RPC-key secret reads before a network call. Server-side credential scopes remain the authority for account permissions.
 
+### Connect to the hosted MCP server
+
+Use Streamable HTTP at `https://api.solidrpc.io/agent/mcp`. The client must send `Authorization: Bearer <management-token>` with a scoped SolidRPC `sa_` management token. Store the token in the client's private credential settings or supply it through an environment variable. The hosted server uses bearer-token authentication. Use local stdio if your client only supports OAuth.
+
+If a directory's quickstart adds only the URL, configure the required header before connecting. HTTP 401 with a Bearer challenge means the server needs a valid management token. See the [remote configuration](configs/README.md#hosted-streamable-http) for a Codex example.
+
 ## Account provisioning and recovery
 
 Read the terms URLs and current revision in onboarding. After owner approval, send JSON on stdin:

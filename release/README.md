@@ -34,7 +34,7 @@ npm publish "./dist/solidrpc-agent-${APPROVED_VERSION:?Set the approved release 
 4. Compare the published `dist.integrity` with `dist/npm-pack.json`. Install the exact published version of `@solidrpc/agent` into a clean directory and verify CLI help, MCP discovery, and the installed skill.
 5. Before publishing a GitHub release, check whether Glama Auto-Release is enabled. If it is enabled, coordinate the approved Glama build first so the new version points to the release commit. Glama configuration and publication require separate approval.
 6. Create the version tag at the approved source commit and publish the GitHub release with the matching release notes, three reviewed downloads, and `SHA256SUMS`. Record the tag commit and artifact hashes together.
-7. Publish the approved `server.json` to the MCP Registry and verify the public entry. Check that Glama associates the same release version with the tested build and lists the expected tools.
+7. Publish the approved `server.json` to the MCP Registry and verify the public entry. In Glama, open the test linked from the Latest image. Compare the final checkout and `initialize` response's `serverInfo.version` with the approved toolkit release, then compare `tools/list` with the qualified npm and MCPB artifacts. Glama image versions can differ from toolkit versions.
 
 Versions 0.1.0 through 0.1.2 were published through a maintainer login and have no GitHub build provenance. Check npm's attestation metadata before making a provenance claim.
 
@@ -63,7 +63,7 @@ References: [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
 Configure MCP_REGISTRY_SIGNING_KEY only in the protected npm-production environment using the domain registry Ed25519 PEM. Keep it separate from npm authentication. The workflow checks npm signatures and downloads, creates the GitHub release, compares its downloads and publishes the domain registry manifest. An existing npm version must pass the same checks. A manually published version without provenance cannot pass this gate.
 
-Glama Auto-Release requires a build that follows the approved source. Verify the build commit, initialize response and tool list separately. Directory page matches in the run summary are hints only. Follow up on stale mirrors during weekly maintenance.
+Glama Auto-Release requires a build that follows the approved source. Check the public repository tree, README and tool quality separately from the released image. Directory page matches in the run summary are hints only. Follow up on stale mirrors during weekly maintenance.
 
 ## First publication and registry delays
 
